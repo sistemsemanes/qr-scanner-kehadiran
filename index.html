@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Scanner Kehadiran</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg-color: #0b0f19;
+      --card-bg: #111827;
+      --accent-blue: #2563eb;
+      --bright-blue: #3b82f6;
+      --glow-blue: #60a5fa;
+      --text-main: #f3f4f6;
+      --text-sub: #9ca3af;
+      --success-green: #10b981;
+      --error-red: #ef4444;
+      --warn-amber: #f59e0b;
+      --border-color: rgba(59, 130, 246, 0.25);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background-color: var(--bg-color); color: var(--text-main); padding: 20px 10px; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; }
+    .container { width: 100%; max-width: 600px; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.7), 0 0 20px rgba(37,99,235,0.15); text-align: center; }
+    h2 { font-size: 1.5rem; color: var(--glow-blue); margin-bottom: 15px; text-transform: uppercase; letter-spacing: 0.5px; }
+    #cameraSelect, input[type="text"], input[type="date"], input[type="time"] { background: #000; border: 1px solid var(--border-color); color: var(--text-main); padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; outline: none; margin: 6px 0; transition: all 0.2s; }
+    #cameraSelect:focus, input:focus { border-color: var(--glow-blue); box-shadow: 0 0 8px rgba(96,165,250,0.3); }
+    #scannerInput { width: 100%; max-width: 350px; text-align: center; margin-bottom: 10px; }
+    #cameraSelect { width: 100%; max-width: 300px; margin-bottom: 12px; background: #1f2937; display: none; }
+    #startCameraBtn { background: var(--accent-blue); color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer; margin-bottom: 12px; transition: background 0.2s; }
+    #startCameraBtn:hover { background: var(--bright-blue); }
+    #startCameraBtn:disabled { background: #374151; cursor: not-allowed; }
+    #cameraStatus { font-size: 0.85rem; margin-bottom: 10px; min-height: 18px; color: var(--text-sub); }
+    #cameraStatus.error { color: var(--error-red); }
+    #cameraStatus.warn { color: var(--warn-amber); }
+    #cameraStatus.ok { color: var(--success-green); }
+    #reader { margin: auto; width: 100%; max-width: 300px; border-radius: 12px; overflow: hidden; border: 2px dashed var(--accent-blue); background: #000; min-height: 200px; display: none; }
+    #result { font-size: 1rem; font-weight: 600; margin: 12px 0; min-height: 24px; }
+    .log-section { background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; margin-top: 15px; }
+    h3 { font-size: 1rem; color: var(--glow-blue); margin-bottom: 12px; }
+    .filter-box { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .table-container { max-height: 250px; overflow-y: auto; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    th { background: #1f2937; color: var(--text-sub); font-weight: 600; text-transform: uppercase; font-size: 0.75rem; }
+    tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+    td { color: var(--text-main); }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>📸 QR Scanner Kehadiran</h2>
+
+    <input type="text" id="scannerInput" placeholder="Imbas kad murid di sini..." autofocus onkeypress="handleScan(event)" />
+
+    <br>
+    <button id="startCameraBtn" onclick="requestCameraPermission()">🎥 Mulakan Kamera</button>
+    <div id="cameraStatus"></div>
+
+    <select id="cameraSelect"></select>
+    <div id="reader"></div>
+
+    <p id="result"></p>
+
+    <div class="log-section">
+      <h3>📋 Senarai Kehadiran Hari Ini</h3>
+      <div class="filter-box">
+        <input type="date" id="filterDate" onchange="loadKehadiran()" />
+        <input type="time" id="filterTimeFrom" onchange="loadKehadiran()" placeholder="Dari" />
+        <input type="time" id="filterTimeTo" onchange="loadKehadiran()" placeholder="Hingga" />
+      </div>
+      <div class="table-container">
+        <table id="logTable">
+          <thead><tr><th>Nama Murid</th><th>Tarikh</th><th>Masa</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <audio id="beep-success" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"></audio>
+  <audio id="beep-fail" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+
+  <script>
+    // =================================================================
+    // GANTI dengan URL deployment Apps Script anda (buang /dev, guna /exec)
+    // Contoh: https://script.google.com/macros/s/AKfycb.../exec
+    // =================================================================
+    const WEB_APP_URL = "GANTI_DENGAN_URL_EXEC_ANDA";
+
+    let scanner;
+    let scanCooldown = false;
+
+    function setCameraStatus(msg, type) {
+      const el = document.getElementById("cameraStatus");
+      el.innerText = msg;
+      el.className = type || "";
+    }
+
+    // ===== Panggilan ke backend Apps Script melalui fetch() =====
+
+    function apiLogScan(nama) {
+      return fetch(WEB_APP_URL, {
+        method: "POST",
+        // text/plain mengelakkan CORS preflight (Apps Script tak layan OPTIONS)
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "logScan", nama: nama })
+      })
+      .then(r => r.json())
+      .then(data => data.message || data.error || "❌ Ralat tidak diketahui");
+    }
+
+    function apiGetTodayRecords() {
+      return fetch(WEB_APP_URL + "?action=getTodayRecords")
+        .then(r => r.json())
+        .catch(() => []);
+    }
+
+    function logScan(nama) {
+      apiLogScan(nama).then(msg => {
+        const resElem = document.getElementById("result");
+        resElem.innerText = msg;
+
+        if (msg.includes("✅")) {
+          resElem.style.color = "var(--success-green)";
+          document.getElementById("beep-success").play();
+        } else {
+          resElem.style.color = "var(--error-red)";
+          document.getElementById("beep-fail").play();
+        }
+
+        loadKehadiran();
+        setTimeout(() => document.getElementById("result").innerText = "", 3000);
+      });
+    }
+
+    function handleScan(event) {
+      if (event.key === "Enter") {
+        const input = document.getElementById("scannerInput");
+        const value = input.value.trim();
+        if (value && !scanCooldown) {
+          scanCooldown = true;
+          logScan(value);
+          input.value = "";
+          input.focus();
+          setTimeout(() => { scanCooldown = false; }, 2000);
+        }
+      }
+    }
+
+    // ===== KAMERA =====
+    function requestCameraPermission() {
+      const btn = document.getElementById("startCameraBtn");
+      btn.disabled = true;
+      setCameraStatus("Meminta kebenaran kamera...", "warn");
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraStatus("❌ Pelayar ini tidak menyokong akses kamera, atau laman tidak dimuatkan melalui HTTPS.", "error");
+        btn.disabled = false;
+        return;
+      }
+
+      navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => {
+          stream.getTracks().forEach(track => track.stop());
+          setCameraStatus("✅ Kebenaran diberi. Memuatkan senarai kamera...", "ok");
+          loadCameras();
+        })
+        .catch(err => {
+          btn.disabled = false;
+          if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+            setCameraStatus("❌ Akses kamera ditolak. Semak tetapan kamera pelayar untuk laman ini.", "error");
+          } else if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+            setCameraStatus("❌ Tiada kamera dikesan pada peranti ini.", "error");
+          } else if (err.name === "NotReadableError") {
+            setCameraStatus("❌ Kamera sedang digunakan oleh aplikasi lain.", "error");
+          } else {
+            setCameraStatus("❌ Ralat kamera: " + err.message, "error");
+          }
+          console.error("Camera permission error:", err);
+        });
+    }
+
+    function startCameraScanner(cameraId) {
+      const readerDiv = document.getElementById("reader");
+      readerDiv.style.display = "block";
+
+      const onScanSuccess = text => {
+        scanner.pause();
+        logScan(text.trim());
+        setTimeout(() => scanner.resume(), 2000);
+      };
+      const onScanFailure = () => {};
+
+      if (scanner) {
+        scanner.stop().then(() => {
+          scanner.clear();
+          scanner = new Html5Qrcode("reader");
+          return scanner.start(cameraId, { fps: 10, qrbox: 250 }, onScanSuccess, onScanFailure);
+        }).then(() => setCameraStatus("✅ Kamera aktif.", "ok"))
+          .catch(err => setCameraStatus("❌ Gagal memulakan kamera: " + err, "error"));
+      } else {
+        scanner = new Html5Qrcode("reader");
+        scanner.start(cameraId, { fps: 10, qrbox: 250 }, onScanSuccess, onScanFailure)
+          .then(() => setCameraStatus("✅ Kamera aktif.", "ok"))
+          .catch(err => setCameraStatus("❌ Gagal memulakan kamera: " + err, "error"));
+      }
+    }
+
+    function loadCameras() {
+      Html5Qrcode.getCameras().then(devices => {
+        const select = document.getElementById("cameraSelect");
+        select.innerHTML = "";
+
+        if (devices && devices.length > 0) {
+          select.style.display = "inline-block";
+          devices.forEach((d, i) => {
+            const opt = document.createElement("option");
+            opt.value = d.id;
+            opt.text = d.label || `Kamera ${i + 1}`;
+            select.appendChild(opt);
+          });
+          const first = devices[0].id;
+          select.value = first;
+          startCameraScanner(first);
+          select.addEventListener("change", () => startCameraScanner(select.value));
+        } else {
+          setCameraStatus("❌ Tiada kamera dijumpai pada peranti ini.", "error");
+        }
+      }).catch(err => {
+        setCameraStatus("❌ Gagal mengesan kamera: " + err, "error");
+      });
+    }
+
+    function loadKehadiran() {
+      const d = document.getElementById("filterDate").value;
+      const t1 = document.getElementById("filterTimeFrom").value;
+      const t2 = document.getElementById("filterTimeTo").value;
+
+      apiGetTodayRecords().then(data => {
+        const tbody = document.getElementById("logTable").querySelector("tbody");
+        tbody.innerHTML = "";
+
+        if (!data || data.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color: var(--text-sub);">Tiada rekod.</td></tr>`;
+          return;
+        }
+
+        data.reverse().forEach(row => {
+          const [nama, tarikh, masa] = row;
+          const jam = masa ? masa.split(" ")[0] : "";
+          if ((!d || tarikh === d) && (!t1 || jam >= t1) && (!t2 || jam <= t2)) {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${nama}</td><td>${tarikh}</td><td>${masa}</td>`;
+            tbody.appendChild(tr);
+          }
+        });
+      });
+    }
+
+    window.onload = function() {
+      loadKehadiran();
+      document.getElementById("scannerInput").focus();
+
+      if (WEB_APP_URL.includes("GANTI_DENGAN")) {
+        setCameraStatus("⚠️ Sila isi WEB_APP_URL dalam kod dengan URL .../exec Apps Script anda dahulu.", "warn");
+      } else if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) {
+        setCameraStatus("⚠️ Kamera memerlukan sambungan HTTPS.", "warn");
+        document.getElementById("startCameraBtn").disabled = true;
+      }
+    }
+  </script>
+</body>
+</html>
