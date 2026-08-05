@@ -107,19 +107,44 @@
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({ action: "logScan", nama: nama })
       })
-      .then(r => r.json())
-      .then(data => data.message || data.error || "❌ Ralat tidak diketahui");
+      .then(r => {
+        if (!r.ok) {
+          throw new Error("Server balas status " + r.status + " (semak access deployment: 'Anyone')");
+        }
+        return r.text();
+      })
+      .then(text => {
+        try {
+          const data = JSON.parse(text);
+          return data.message || data.error || "❌ Ralat tidak diketahui";
+        } catch (parseErr) {
+          // Respons bukan JSON — biasanya bermakna kita dapat halaman login/HTML,
+          // tanda deployment access tidak diset kepada "Anyone", atau URL/dev bukan /exec
+          console.error("Respons bukan JSON:", text.substring(0, 300));
+          throw new Error("Respons tidak sah dari server (bukan JSON). Semak deployment access & URL /exec.");
+        }
+      })
+      .catch(err => {
+        console.error("apiLogScan gagal:", err);
+        return "❌ Ralat sambungan: " + err.message;
+      });
     }
 
     function apiGetTodayRecords() {
       return fetch(WEB_APP_URL + "?action=getTodayRecords")
         .then(r => r.json())
-        .catch(() => []);
+        .catch(err => {
+          console.error("apiGetTodayRecords gagal:", err);
+          return [];
+        });
     }
 
     function logScan(nama) {
+      const resElem = document.getElementById("result");
+      resElem.innerText = "⏳ Menghantar...";
+      resElem.style.color = "var(--text-sub)";
+
       apiLogScan(nama).then(msg => {
-        const resElem = document.getElementById("result");
         resElem.innerText = msg;
 
         if (msg.includes("✅")) {
