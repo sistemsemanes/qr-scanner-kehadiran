@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>QR Scanner Kehadiran</title>
+  <title>QR Scanner Rekod Penggunaan Perpustakaan</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
@@ -50,7 +50,7 @@
 <body>
 
   <div class="container">
-    <h2>📸 QR Scanner Kehadiran</h2>
+    <h2>📸 QR Scanner Rekod Penggunaan Perpustakaan</h2>
 
     <input type="text" id="scannerInput" placeholder="Imbas kad murid di sini..." autofocus onkeypress="handleScan(event)" />
 
@@ -64,7 +64,7 @@
     <p id="result"></p>
 
     <div class="log-section">
-      <h3>📋 Senarai Kehadiran Hari Ini</h3>
+      <h3>📋 Senarai Rekod Penggunaan</h3>
       <div class="filter-box">
         <input type="date" id="filterDate" onchange="loadKehadiran()" />
         <input type="time" id="filterTimeFrom" onchange="loadKehadiran()" placeholder="Dari" />
@@ -87,7 +87,7 @@
     // GANTI dengan URL deployment Apps Script anda (buang /dev, guna /exec)
     // Contoh: https://script.google.com/macros/s/AKfycb.../exec
     // =================================================================
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzYWemeFSYbFYZw8hr5CuVbmo6jxXJCUSSbHvoLGprkqg2cxCkuqaWqSghL5Wl7o8Udaw/exec";
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbylWC8Ms42Wd6MuX_L5Hx7SzMuUM3xSjmNM6RMUldynmlA6n4uc4DGeiX1H7JwUFw0PFw/exec";
 
     let scanner;
     let scanCooldown = false;
